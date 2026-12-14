@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
 import { Phone, ArrowUpRight } from 'lucide-react';
+import { businessPhone } from '../booking';
 
 interface FooterProps {
   onOpenBooking: () => void;
@@ -36,13 +37,13 @@ export function Footer({ onOpenBooking }: FooterProps) {
             <ArrowUpRight className="w-4 h-4" />
           </button>
 
-          <a
-            href="tel:+212600000000"
+          {businessPhone && <a
+            href={`tel:+${businessPhone}`}
             className="h-[46px] px-5 rounded-full border border-white/20 hover:border-white/40 text-white text-[14px] font-medium inline-flex items-center gap-2 transition-colors"
           >
             <Phone className="w-4 h-4 opacity-80" />
-            <span>+212 6XX XX XX XX</span>
-          </a>
+            <span>+{businessPhone}</span>
+          </a>}
         </div>
       </motion.div>
 
@@ -118,7 +119,7 @@ export function Footer({ onOpenBooking }: FooterProps) {
           <ul className="mt-4 space-y-2.5 text-[13.5px] text-white/75">
             <li>Agdal · Hay Riad · Hassan · Souissi</li>
             <li>hello@motus.ma</li>
-            <li>+212 6XX XX XX XX</li>
+            {businessPhone && <li>+{businessPhone}</li>}
           </ul>
         </div>
       </motion.div>

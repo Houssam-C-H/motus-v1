@@ -7,6 +7,7 @@ import {
   type FormEvent,
 } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { businessPhone, saveBooking } from '../booking';
 import {
   X,
   CheckCircle2,
@@ -24,9 +25,6 @@ interface BookingModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
-
-// Replace with your live Motus Rabat WhatsApp Business number (country code + number, no +)
-const MOTUS_WHATSAPP_NUMBER = '212600000000';
 
 const motusServices = [
   'No-Start & Battery',
@@ -68,7 +66,7 @@ const monthNames = [
   'December',
 ];
 
-const stepLabels = ['Service & Car', 'Issue & Photo', 'Rabat Details'];
+const stepLabels = ['Service & Car', businessPhone ? 'Issue & Photo' : 'Issue', 'Rabat Details'];
 
 interface UploadedPhoto {
   url: string;
@@ -76,9 +74,9 @@ interface UploadedPhoto {
 }
 
 export function BookingModal({ isOpen, onClose }: BookingModalProps) {
-  const today = useMemo(() => new Date(2026, 10, 30), []);
-  const [viewYear, setViewYear] = useState(2026);
-  const [viewMonth, setViewMonth] = useState(10);
+  const [today] = useState(() => new Date());
+  const [viewYear, setViewYear] = useState(today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [selectedTime, setSelectedTime] = useState<string>('');
 
@@ -93,15 +91,18 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
   const [phone, setPhone] = useState('');
   const [location, setLocation] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const attempt = useRef<{ payload: string; id: string } | null>(null);
+  const activePhotoUrls = useRef(new Set<string>());
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    return () => {
-      photos.forEach((p) => URL.revokeObjectURL(p.url));
-    };
-  }, [photos]);
+    const urls = activePhotoUrls.current;
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, []);
 
   const goToStep = (next: 1 | 2 | 3) => {
     setDirection(next > step ? 1 : -1);
@@ -167,6 +168,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
       url: URL.createObjectURL(file),
       name: file.name,
     }));
+    added.forEach((photo) => activePhotoUrls.current.add(photo.url));
     setPhotos((prev) => [...prev, ...added]);
     e.target.value = '';
   };
@@ -174,7 +176,10 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
   const removePhoto = (index: number) => {
     setPhotos((prev) => {
       const target = prev[index];
-      if (target) URL.revokeObjectURL(target.url);
+      if (target) {
+        URL.revokeObjectURL(target.url);
+        activePhotoUrls.current.delete(target.url);
+      }
       return prev.filter((_, i) => i !== index);
     });
   };
@@ -183,7 +188,8 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
     setComment((prev) => {
       if (!prev.trim()) return symptom;
       if (prev.toLowerCase().includes(symptom.toLowerCase())) return prev;
-      return `${prev.trim()}, ${symptom.toLowerCase()}`;
+      const next = `${prev.trim()}, ${symptom.toLowerCase()}`;
+      return next.length <= 2000 ? next : prev;
     });
   };
 
@@ -207,19 +213,64 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
       `• *Phone:* ${phone || 'Not specified'}`,
     ].filter(Boolean);
 
-    return `https://wa.me/${MOTUS_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+    return `https://wa.me/${businessPhone}?text=${encodeURIComponent(
       lines.join('\n')
     )}`;
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const url = buildWhatsAppUrl();
-    window.open(url, '_blank', 'noopener,noreferrer');
-    setSubmitted(true);
+    if (saving || step !== 3) return;
+    const booking = {
+      service: selectedService,
+      car: carModel.trim(),
+      issue: comment.trim(),
+      customer_name: name.trim(),
+      phone: phone.trim(),
+      location: location.trim(),
+      requested_date: selectedDate && [
+        selectedDate.getFullYear(),
+        String(selectedDate.getMonth() + 1).padStart(2, '0'),
+        String(selectedDate.getDate()).padStart(2, '0'),
+      ].join('-'),
+      time_slot: selectedTime || timeSlots[0],
+    };
+    if (!booking.customer_name || !booking.location || booking.phone.length < 5) {
+      setSaveError('Enter your name, phone number and service location.');
+      return;
+    }
+    setSaving(true);
+    setSaveError('');
+    try {
+      const payload = JSON.stringify(booking);
+      if (attempt.current?.payload !== payload) {
+        attempt.current = { payload, id: crypto.randomUUID() };
+      }
+      await saveBooking(attempt.current.id, booking);
+      setSubmitted(true);
+    } catch {
+      setSaveError('We could not confirm your request. Please retry or contact dispatch.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleClose = () => {
+    if (saving) return;
+    setSaveError('');
+    if (submitted) {
+      attempt.current = null;
+      activePhotoUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      activePhotoUrls.current.clear();
+      setPhotos([]);
+      setName('');
+      setPhone('');
+      setLocation('');
+      setComment('');
+      setCarModel('');
+      setSelectedDate(null);
+      setSelectedTime('');
+    }
     onClose();
     setTimeout(() => {
       setSubmitted(false);
@@ -294,7 +345,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                   <CheckCircle2 className="w-7 h-7" />
                 </div>
                 <h3 className="mt-5 text-[1.5rem] font-semibold text-[#001A50] tracking-tight">
-                  Request Confirmed
+                  Request received
                 </h3>
                 <p className="mt-2.5 text-[14px] text-[#5E6472] leading-relaxed">
                   Thank you{name ? `, ${name}` : ''}. Your{' '}
@@ -309,12 +360,12 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                   <span className="font-semibold text-[#001A50]">
                     {location || 'Rabat'}
                   </span>
-                  {photos.length > 0 && ` (${photos.length} photo(s) attached)`}{' '}
+                  {' '}
                   is registered. Our Rabat team will call you on{' '}
                   <span className="font-semibold text-[#001A50]">{phone}</span>.
                 </p>
                 <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <a
+                  {businessPhone && <a
                     href={buildWhatsAppUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -322,7 +373,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                   >
                     <span className="relative z-10">Open WhatsApp</span>
                     <ArrowRight className="relative z-10 w-4 h-4" />
-                  </a>
+                  </a>}
                   <button
                     type="button"
                     onClick={handleClose}
@@ -354,6 +405,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                   className="mt-7 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch"
                 >
                   {/* Left Column: Apple Bento Calendar & Time Picker */}
+                  <fieldset disabled={saving} className="contents">
                   <div className="lg:col-span-5 rounded-[24px] bg-[#F4F6FA]/85 p-6 border border-[#001A50]/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between">
@@ -578,6 +630,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                               id="booking-car"
                               type="text"
                               required
+                              maxLength={160}
                               value={carModel}
                               onChange={(e) => setCarModel(e.target.value)}
                               placeholder="e.g. Dacia Duster 2022, Renault Clio"
@@ -598,7 +651,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                               className="group btn-primary-motus w-full h-[46px] rounded-xl text-[14px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <span className="relative z-10">
-                                Continue to Issue &amp; Photo
+                                Continue to {businessPhone ? 'Issue & Photo' : 'Issue'}
                               </span>
                               <ArrowRight className="relative z-10 w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" />
                             </button>
@@ -644,6 +697,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                               id="booking-comment"
                               rows={4}
                               required
+                              maxLength={2000}
                               value={comment}
                               onChange={(e) => setComment(e.target.value)}
                               placeholder="What do you notice? (warning light, sound, flat tire, leak...)"
@@ -652,13 +706,13 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                           </div>
 
                           {/* Camera & Upload */}
-                          <div>
+                          {businessPhone && <div>
                             <div className="flex items-center justify-between mb-1.5">
                               <span className="text-[12.5px] font-semibold text-[#001A50]">
                                 Photo of the Issue (optional, max 3)
                               </span>
                               <span className="text-[11px] text-[#5E6472]">
-                                Helps bring exact parts
+                                Attach photos manually in WhatsApp after booking
                               </span>
                             </div>
 
@@ -724,7 +778,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                                 ))}
                               </div>
                             )}
-                          </div>
+                          </div>}
 
                           <div className="pt-2 flex items-center gap-2.5">
                             <button
@@ -784,6 +838,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                                 id="booking-name"
                                 type="text"
                                 required
+                                maxLength={120}
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
                                 placeholder="Your name"
@@ -801,6 +856,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                                 id="booking-phone"
                                 type="tel"
                                 required
+                                maxLength={40}
                                 value={phone}
                                 onChange={(e) => setPhone(e.target.value)}
                                 placeholder="+212 6XX XX XX XX"
@@ -838,6 +894,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                               id="booking-location"
                               type="text"
                               required
+                              maxLength={500}
                               value={location}
                               onChange={(e) => setLocation(e.target.value)}
                               placeholder="Street or neighborhood in Rabat..."
@@ -872,11 +929,12 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                               className="btn-primary-motus flex-1 h-[46px] rounded-xl text-[14.5px] font-semibold cursor-pointer"
                             >
                               <span className="relative z-10">
-                                Send via WhatsApp
+                                {saving ? 'Sending…' : 'Send booking request'}
                               </span>
                             </button>
                           </div>
                           <p className="text-[11.5px] text-[#5E6472]">
+                            {saveError && <span role="alert" className="block text-red-700">{saveError}</span>}
                             Dispatch fee confirmed before arrival · Parts &amp;
                             repair quoted on-site.
                           </p>
@@ -884,6 +942,7 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
                       )}
                     </AnimatePresence>
                   </div>
+                  </fieldset>
                 </form>
               </div>
             )}

@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+﻿# Motus
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Motus is a React and Vite site for mobile mechanic requests in Rabat. Vercel serves the site. Supabase stores booking requests for dispatch.
 
-Currently, two official plugins are available:
+## Deploy
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Create a Supabase project. In its SQL Editor, run [the booking migration](supabase/migrations/20261214000000_create_bookings.sql) once. Keep the Data API enabled with the public schema exposed.
+2. In Vercel, choose **Add New → Project** and import **Houssam-C-H/motus-v1**. Select the repository root and the production branch `main`. The checked-in Vercel configuration sets the Vite preset, runs `npm ci`, validates the environment and publishes `dist`.
+3. Set the variables below in Vercel before deploying. Apply the migration to a separate Supabase project if you want preview bookings kept apart from production bookings, and set its values for the Preview environment.
+4. Deploy. After changing any variable, redeploy so Vite includes the new values in the client build.
 
-## React Compiler
+| Vercel environment variable | Value |
+| --- | --- |
+| `VITE_SUPABASE_URL` | HTTPS Project URL from the Supabase project’s Connect dialog |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Publishable key beginning with `sb_publishable_` from the same project |
+| `VITE_MOTUS_WHATSAPP_NUMBER` | Optional business phone in international format, digits only. Enables the footer call link and booking follow-up on WhatsApp. |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Vite embeds these values in the public site. Keep Supabase secret keys, service-role keys and database passwords private.
 
-## Expanding the Oxlint configuration
+## Verify a deployment
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+Open the deployed site and submit a booking with test contact details. After “Request received” appears, open **Supabase → Table Editor → bookings** and confirm the service, contact details, location and requested time. Dispatch can review requests there. The form accepts requests for a preferred time; dispatch confirms availability separately.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+The public form calls `submit_booking`. Visitors can submit requests, and the table restricts direct visitor access. A retry of the same submission within the form reuses its request ID. Photos stay on the customer's device. Customers can attach them manually when they open WhatsApp after submitting.
+
+## Local development
+
+Copy `.env.example` to `.env.local` and enter your development project's URL and publishable key. Use Node.js 22.12 or later on a supported LTS release. Run:
+
+```sh
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Restart Vite after changing the environment. Use `npm run lint` and `npm run build` to check the project, then `npm run preview` to serve the built site locally.
