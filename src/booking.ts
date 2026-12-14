@@ -1,4 +1,7 @@
 export const businessPhone = import.meta.env.VITE_MOTUS_WHATSAPP_NUMBER || '';
+const url = import.meta.env.VITE_SUPABASE_URL;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+export const bookingEnabled = Boolean(url && key?.startsWith('sb_publishable_'));
 
 export interface BookingRequest {
   service: string;
@@ -12,9 +15,7 @@ export interface BookingRequest {
 }
 
 export async function saveBooking(requestId: string, booking: BookingRequest) {
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key?.startsWith('sb_publishable_')) {
+  if (!bookingEnabled) {
     throw new Error('Online booking is currently unavailable. Please try again later.');
   }
   const response = await fetch(new URL('/rest/v1/rpc/submit_booking', url), {

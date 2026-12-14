@@ -7,7 +7,7 @@ import {
   type FormEvent,
 } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { businessPhone, saveBooking } from '../booking';
+import { bookingEnabled, businessPhone, saveBooking } from '../booking';
 import {
   X,
   CheckCircle2,
@@ -334,7 +334,12 @@ export function BookingModal({ isOpen, onClose }: BookingModalProps) {
               <X className="w-4 h-4" />
             </button>
 
-            {submitted ? (
+            {!bookingEnabled ? (
+              <div className="py-8 pr-12">
+                <h3 id="booking-modal-title" className="text-xl font-semibold">Online booking is currently unavailable</h3>
+                {businessPhone && <a className="mt-4 inline-block underline" href={`tel:+${businessPhone}`}>Call dispatch at +{businessPhone}</a>}
+              </div>
+            ) : submitted ? (
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
