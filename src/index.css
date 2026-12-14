@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --motus-navy: #001A50;
+    --motus-navy-hover: #002775;
+    --motus-ink: #001A50;
+    --motus-muted: #4A5568;
+    --motus-bg: #FFFFFF;
+    --motus-surface: #FFFFFF;
+    --font-sans: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: var(--motus-bg);
+    color: var(--motus-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    overflow-x: hidden;
+  }
+}
+
+/* Subtle studio floor-to-road integration */
+.studio-backdrop {
+  background:
+    radial-gradient(ellipse 80% 55% at 50% 25%, #FFFFFF 0%, #F7F8FA 62%, #EEF0F5 100%);
+}
+
+/* Apple-grade button sheen */
+.btn-primary-motus {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(180deg, #0A2D78 0%, #001A50 58%, #00133D 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+              filter 0.3s ease,
+              box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 12px 28px -8px rgba(0, 26, 80, 0.45);
+}
+
+.btn-primary-motus::after {
+  content: '';
+  position: absolute;
+  inset: -40% auto -40% -80%;
+  width: 55%;
+  background: linear-gradient(
+    115deg,
+    transparent 15%,
+    rgba(255, 255, 255, 0.12) 42%,
+    rgba(255, 255, 255, 0.42) 50%,
+    rgba(255, 255, 255, 0.12) 58%,
+    transparent 85%
+  );
+  transform: skewX(-22deg);
+  pointer-events: none;
+  animation: motus-sheen 4.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes motus-sheen {
+  0%, 58% {
+    left: -80%;
+  }
+  100% {
+    left: 145%;
+  }
+}
+
+.btn-primary-motus:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 18px 36px -8px rgba(0, 26, 80, 0.54);
+}
+
+.btn-primary-motus:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.btn-secondary-motus {
+  background-color: rgba(255, 255, 255, 0.85);
+  color: #07163B;
+  border: 1px solid rgba(7, 22, 59, 0.14);
+  backdrop-filter: blur(12px);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 0.25s ease,
+              border-color 0.25s ease,
+              box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-secondary-motus:hover {
+  background-color: #FFFFFF;
+  border-color: rgba(7, 22, 59, 0.32);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px -10px rgba(7, 22, 59, 0.14);
+}
+
+.btn-secondary-motus:active {
+  transform: translateY(0) scale(0.985);
+}
+
+@keyframes motus-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-motus-marquee {
+  display: flex;
+  width: max-content;
+  animation: motus-marquee 32s linear infinite;
+}
+
+.animate-motus-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
